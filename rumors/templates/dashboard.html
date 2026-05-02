@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8">
+    <title>数据仪表盘 - 谣言检测系统</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=0, minimum-scale=1.0, maximum-scale=1.0" />
+    <meta http-equiv="X-UA-Compatible" content="egde" />
+    <meta name="renderer" content="webkit" />
+    <link rel="stylesheet" href="/static/css/common.css" />
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            background: #f0f2f5;
+            font-family: "Microsoft YaHei", "微软雅黑", sans-serif;
+        }
+        .nav-bar {
+            background: #0052bd;
+            padding: 10px 20px;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            z-index: 1000;
+        }
+        .nav-bar a {
+            color: #fff;
+            margin-right: 20px;
+            font-size: 16px;
+            text-decoration: none;
+        }
+        .nav-bar a:hover {
+            text-decoration: underline;
+        }
+        .container {
+            margin-top: 60px;
+            padding: 20px;
+            max-width: 1600px;
+            margin-left: auto;
+            margin-right: auto;
+        }
+        .page-title {
+            font-size: 28px;
+            color: #333;
+            margin-bottom: 20px;
+            padding-left: 10px;
+            border-left: 4px solid #0052bd;
+        }
+        .stats-row {
+            display: flex;
+            gap: 20px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+        .stat-card {
+            flex: 1;
+            min-width: 200px;
+            background: #fff;
+            border-radius: 10px;
+            padding: 20px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+        .stat-icon {
+            width: 60px;
+            height: 60px;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 28px;
+        }
+        .stat-icon.blue { background: #e6f7ff; }
+        .stat-icon.red { background: #fff1f0; }
+        .stat-icon.green { background: #f6ffed; }
+        .stat-icon.purple { background: #f9f0ff; }
+        .stat-info h3 {
+            font-size: 14px;
+            color: #999;
+            font-weight: normal;
+            margin-bottom: 5px;
+        }
+        .stat-info .num {
+            font-size: 28px;
+            font-weight: bold;
+            color: #333;
+        }
+        .stat-info .num.rumor { color: #ff4d4f; }
+        .stat-info .num.fact { color: #52c41a; }
+        .charts-row {
+            display: flex;
+            gap: 20px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+        .chart-card {
+            background: #fff;
+            border-radius: 10px;
+            padding: 20px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+        }
+        .chart-card.half {
+            flex: 1;
+            min-width: 400px;
+        }
+        .chart-card.full {
+            width: 100%;
+        }
+        .chart-title {
+            font-size: 16px;
+            color: #333;
+            margin-bottom: 15px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid #f0f0f0;
+        }
+        .chart-container {
+            width: 100%;
+            height: 350px;
+        }
+        .chart-container.large {
+            height: 450px;
+        }
+        .refresh-btn {
+            position: absolute;
+            right: 20px;
+            top: 15px;
+            background: #0052bd;
+            color: #fff;
+            border: none;
+            padding: 8px 15px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+        .refresh-btn:hover {
+            background: #004299;
+        }
+        .chart-header {
+            position: relative;
+        }
+        .loading {
+            text-align: center;
+            padding: 50px;
+            color: #999;
+        }
+        .error-box {
+            background: #fff2f0;
+            border: 1px solid #ffccc7;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            color: #ff4d4f;
+        }
+        .debug-info {
+            background: #fafafa;
+            border: 1px solid #d9d9d9;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            font-family: monospace;
+            font-size: 12px;
+            white-space: pre-wrap;
+            display: none;
+        }
+        @media (max-width: 768px) {
+            .stats-row {
+                flex-direction: column;
+            }
+            .charts-row {
+                flex-direction: column;
+            }
+            .chart-card.half {
+                min-width: 100%;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="nav-bar">
+        <a href="/">首页</a>
+        <a href="/rumor/dashboard/">数据仪表盘</a>
+        <a href="/rumor/train/">模型训练</a>
+    </div>
+
+    <div class="container">
+        <h1 class="page-title">📊 多维数据可视化分析仪表盘</h1>
+
+        <div id="errorBox" class="error-box" style="display:none;"></div>
+        <div id="debugBox" class="debug-info"></div>
+
+        <div class="stats-row">
+            <div class="stat-card">
+                <div class="stat-icon blue">📊</div>
+                <div class="stat-info">
+                    <h3>数据总数</h3>
+                    <div class="num" id="totalCount">--</div>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon red">⚠️</div>
+                <div class="stat-info">
+                    <h3>谣言数量</h3>
+                    <div class="num rumor" id="rumorCount">--</div>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon green">✅</div>
+                <div class="stat-info">
+                    <h3>事实数量</h3>
+                    <div class="num fact" id="factCount">--</div>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon purple">🏷️</div>
+                <div class="stat-info">
+                    <h3>内容类型</h3>
+                    <div class="num" id="typeCount">--</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="charts-row">
+            <div class="chart-card half">
+                <div class="chart-header">
+                    <h3 class="chart-title">📈 谣言数量时间趋势图</h3>
+                </div>
+                <div class="chart-container" id="timeChart"></div>
+            </div>
+            <div class="chart-card half">
+                <div class="chart-header">
+                    <h3 class="chart-title">🥧 内容类型占比饼图</h3>
+                </div>
+                <div class="chart-container" id="typeChart"></div>
+            </div>
+        </div>
+
+        <div class="charts-row">
+            <div class="chart-card half">
+                <div class="chart-header">
+                    <h3 class="chart-title">🗺️ 地区谣言分布热力图</h3>
+                </div>
+                <div class="chart-container" id="locationChart"></div>
+            </div>
+            <div class="chart-card half">
+                <div class="chart-header">
+                    <h3 class="chart-title">🔗 关键词关联网络图</h3>
+                </div>
+                <div class="chart-container large" id="networkChart"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        var timeChart, typeChart, locationChart, networkChart;
+        var dashboardData = null;
+
+        function showError(message) {
+            $('#errorBox').text(message).show();
+        }
+
+        function showDebug(message) {
+            console.log(message);
+            $('#debugBox').text($('#debugBox').text() + '\n' + message).show();
+        }
+
+        function initCharts() {
+            showDebug('Initializing charts...');
+            try {
+                timeChart = echarts.init(document.getElementById('timeChart'));
+                typeChart = echarts.init(document.getElementById('typeChart'));
+                locationChart = echarts.init(document.getElementById('locationChart'));
+                networkChart = echarts.init(document.getElementById('networkChart'));
+                showDebug('Charts initialized successfully');
+            } catch (e) {
+                showDebug('Error initializing charts: ' + e.message);
+                showError('图表初始化失败: ' + e.message);
+            }
+        }
+
+        function loadData() {
+            showDebug('Loading data from /rumor/api/dashboard-data/...');
+            
+            $.ajax({
+                url: '/rumor/api/dashboard-data/',
+                method: 'GET',
+                success: function(data) {
+                    showDebug('Data received: ' + JSON.stringify(data).substring(0, 500) + '...');
+                    dashboardData = data;
+                    
+                    try {
+                        updateStats(data.summary);
+                        renderTimeChart(data.time_trend);
+                        renderTypeChart(data.type_distribution);
+                        renderLocationChart(data.location_distribution);
+                        renderNetworkChart(data.network);
+                        showDebug('All charts rendered successfully');
+                    } catch (e) {
+                        showDebug('Error rendering charts: ' + e.message);
+                        showError('渲染图表失败: ' + e.message);
+                    }
+                },
+                error: function(xhr, status, error) {
+                    showDebug('AJAX error: ' + status + ' - ' + error);
+                    showDebug('Response: ' + xhr.responseText);
+                    showError('加载数据失败: ' + status + ' - ' + error);
+                }
+            });
+        }
+
+        function updateStats(summary) {
+            showDebug('Updating stats: ' + JSON.stringify(summary));
+            $('#totalCount').text(summary.total_count);
+            $('#rumorCount').text(summary.rumor_count);
+            $('#factCount').text(summary.fact_count);
+            $('#typeCount').text(summary.types.length);
+        }
+
+        function renderTimeChart(data) {
+            showDebug('Rendering time chart with ' + data.labels.length + ' labels');
+            
+            if (!data.labels || data.labels.length === 0) {
+                showDebug('No time data available, showing empty chart');
+                var option = {
+                    title: {
+                        text: '暂无时间数据',
+                        left: 'center',
+                        top: 'center',
+                        textStyle: { color: '#999' }
+                    }
+                };
+                timeChart.setOption(option);
+                return;
+            }
+            
+            var option = {
+                tooltip: {
+                    trigger: 'axis',
+                    formatter: '{b}<br/>数量: {c}'
+                },
+                grid: {
+                    left: '3%',
+                    right: '4%',
+                    bottom: '3%',
+                    containLabel: true
+                },
+                xAxis: {
+                    type: 'category',
+                    data: data.labels,
+                    axisLabel: {
+                        rotate: 45,
+                        interval: 0
+                    }
+                },
+                yAxis: {
+                    type: 'value',
+                    name: '数量'
+                },
+                series: [{
+                    data: data.values,
+                    type: 'line',
+                    smooth: true,
+                    areaStyle: {
+                        color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                            { offset: 0, color: 'rgba(0, 82, 189, 0.3)' },
+                            { offset: 1, color: 'rgba(0, 82, 189, 0.05)' }
+                        ])
+                    },
+                    lineStyle: {
+                        color: '#0052bd',
+                        width: 3
+                    },
+                    itemStyle: {
+                        color: '#0052bd'
+                    },
+                    symbol: 'circle',
+                    symbolSize: 8
+                }]
+            };
+            timeChart.setOption(option);
+            showDebug('Time chart rendered');
+        }
+
+        function renderTypeChart(data) {
+            showDebug('Rendering type chart with ' + data.length + ' items');
+            
+            if (!data || data.length === 0) {
+                showDebug('No type data available, showing empty chart');
+                var option = {
+                    title: {
+                        text: '暂无类型数据',
+                        left: 'center',
+                        top: 'center',
+                        textStyle: { color: '#999' }
+                    }
+                };
+                typeChart.setOption(option);
+                return;
+            }
+            
+            var colors = [
+                '#0052bd', '#52c41a', '#faad14', '#f5222d', 
+                '#722ed1', '#13c2c2'
+            ];
+            
+            var option = {
+                tooltip: {
+                    trigger: 'item',
+                    formatter: '{b}: {c} ({d}%)'
+                },
+                legend: {
+                    orient: 'vertical',
+                    right: '5%',
+                    top: 'center'
+                },
+                series: [{
+                    type: 'pie',
+                    radius: ['40%', '70%'],
+                    center: ['35%', '50%'],
+                    avoidLabelOverlap: false,
+                    itemStyle: {
+                        borderRadius: 10,
+                        borderColor: '#fff',
+                        borderWidth: 2
+                    },
+                    label: {
+                        show: false,
+                        position: 'center'
+                    },
+                    emphasis: {
+                        label: {
+                            show: true,
+                            fontSize: 16,
+                            fontWeight: 'bold'
+                        }
+                    },
+                    labelLine: {
+                        show: false
+                    },
+                    data: data.map(function(item, index) {
+                        return {
+                            name: item.name,
+                            value: item.value,
+                            itemStyle: {
+                                color: colors[index % colors.length]
+                            }
+                        };
+                    })
+                }]
+            };
+            typeChart.setOption(option);
+            showDebug('Type chart rendered');
+        }
+
+        function renderLocationChart(data) {
+            showDebug('Rendering location chart with ' + data.length + ' items');
+            
+            if (!data || data.length === 0) {
+                showDebug('No location data available, showing empty chart');
+                var option = {
+                    title: {
+                        text: '暂无地区数据',
+                        left: 'center',
+                        top: 'center',
+                        textStyle: { color: '#999' }
+                    }
+                };
+                locationChart.setOption(option);
+                return;
+            }
+            
+            var maxValue = 1;
+            var values = data.map(function(item) { return item.value; });
+            if (values.length > 0) {
+                maxValue = Math.max.apply(null, values);
+            }
+            if (maxValue < 1) maxValue = 1;
+            
+            var option = {
+                tooltip: {
+                    trigger: 'axis',
+                    axisPointer: {
+                        type: 'shadow'
+                    },
+                    formatter: '{b}: {c} 条'
+                },
+                grid: {
+                    left: '3%',
+                    right: '4%',
+                    bottom: '3%',
+                    containLabel: true
+                },
+                xAxis: {
+                    type: 'category',
+                    data: data.map(function(item) { return item.name; }),
+                    axisLabel: {
+                        rotate: 45,
+                        interval: 0
+                    }
+                },
+                yAxis: {
+                    type: 'value',
+                    name: '数量'
+                },
+                visualMap: {
+                    min: 0,
+                    max: maxValue,
+                    calculable: true,
+                    orient: 'vertical',
+                    right: '5%',
+                    top: 'center',
+                    inRange: {
+                        color: ['#e6f7ff', '#91d5ff', '#40a9ff', '#096dd9', '#003a8c']
+                    }
+                },
+                series: [{
+                    type: 'bar',
+                    data: data.map(function(item) { return item.value; }),
+                    itemStyle: {
+                        borderRadius: [5, 5, 0, 0]
+                    },
+                    label: {
+                        show: true,
+                        position: 'top'
+                    }
+                }]
+            };
+            locationChart.setOption(option);
+            showDebug('Location chart rendered');
+        }
+
+        function renderNetworkChart(data) {
+            showDebug('Rendering network chart with ' + data.nodes.length + ' nodes');
+            
+            if (!data.nodes || data.nodes.length === 0) {
+                showDebug('No network data available, showing empty chart');
+                var option = {
+                    title: {
+                        text: '暂无网络数据',
+                        left: 'center',
+                        top: 'center',
+                        textStyle: { color: '#999' }
+                    }
+                };
+                networkChart.setOption(option);
+                return;
+            }
+            
+            var categories = [
+                { name: 'keyword' },
+                { name: '健康' },
+                { name: '政治' },
+                { name: '社会' },
+                { name: '经济' },
+                { name: '教育' },
+                { name: '科技' }
+            ];
+            
+            var categoryMap = {
+                'keyword': 0,
+                '健康': 1,
+                '政治': 2,
+                '社会': 3,
+                '经济': 4,
+                '教育': 5,
+                '科技': 6
+            };
+            
+            var nodes = data.nodes.map(function(node) {
+                return {
+                    name: node.name,
+                    value: node.value,
+                    symbolSize: Math.max((node.value || 1) * 5, 15),
+                    category: categoryMap[node.group] || 0,
+                    draggable: true
+                };
+            });
+            
+            var links = [];
+            for (var i = 0; i < Math.min(nodes.length - 1, 10); i++) {
+                for (var j = i + 1; j < Math.min(nodes.length, 15); j++) {
+                    links.push({
+                        source: nodes[i].name,
+                        target: nodes[j].name,
+                        lineStyle: {
+                            curveness: 0.1
+                        }
+                    });
+                }
+            }
+            
+            var option = {
+                tooltip: {
+                    formatter: '{b}: {c}'
+                },
+                legend: {
+                    data: categories.map(function(c) { return c.name; }),
+                    bottom: 10
+                },
+                series: [{
+                    type: 'graph',
+                    layout: 'force',
+                    data: nodes,
+                    links: links,
+                    categories: categories,
+                    roam: true,
+                    label: {
+                        show: true,
+                        position: 'right',
+                        formatter: '{b}'
+                    },
+                    lineStyle: {
+                        color: 'source',
+                        curveness: 0.3
+                    },
+                    force: {
+                        repulsion: 200,
+                        edgeLength: 80
+                    },
+                    emphasis: {
+                        focus: 'adjacency',
+                        lineStyle: {
+                            width: 5
+                        }
+                    }
+                }]
+            };
+            
+            networkChart.setOption(option);
+            showDebug('Network chart rendered');
+        }
+
+        $(document).ready(function() {
+            showDebug('Document ready, starting initialization...');
+            
+            try {
+                initCharts();
+                loadData();
+                
+                $(window).resize(function() {
+                    if (timeChart) timeChart.resize();
+                    if (typeChart) typeChart.resize();
+                    if (locationChart) locationChart.resize();
+                    if (networkChart) networkChart.resize();
+                });
+            } catch (e) {
+                showDebug('Error in document ready: ' + e.message);
+                showError('初始化失败: ' + e.message);
+            }
+        });
+    </script>
+</body>
+</html>
