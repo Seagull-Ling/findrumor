@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8">
+    <title>模型训练 - 谣言检测系统</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=0, minimum-scale=1.0, maximum-scale=1.0" />
+    <meta http-equiv="X-UA-Compatible" content="egde" />
+    <meta name="renderer" content="webkit" />
+    <link rel="stylesheet" href="css/common.css"  />
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            background: #f0f2f5;
+            font-family: "Microsoft YaHei", "微软雅黑", sans-serif;
+        }
+        .nav-bar {
+            background: #0052bd;
+            padding: 10px 20px;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            z-index: 1000;
+        }
+        .nav-bar a {
+            color: #fff;
+            margin-right: 20px;
+            font-size: 16px;
+            text-decoration: none;
+        }
+        .nav-bar a:hover {
+            text-decoration: underline;
+        }
+        .container {
+            margin-top: 60px;
+            padding: 20px;
+            max-width: 1200px;
+            margin-left: auto;
+            margin-right: auto;
+        }
+        .page-title {
+            font-size: 28px;
+            color: #333;
+            margin-bottom: 20px;
+            padding-left: 10px;
+            border-left: 4px solid #0052bd;
+        }
+        .card {
+            background: #fff;
+            border-radius: 10px;
+            padding: 25px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+            margin-bottom: 20px;
+        }
+        .card-title {
+            font-size: 18px;
+            color: #333;
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid #f0f0f0;
+        }
+        .form-group {
+            margin-bottom: 20px;
+        }
+        .form-group label {
+            display: block;
+            font-size: 14px;
+            color: #666;
+            margin-bottom: 8px;
+        }
+        .form-row {
+            display: flex;
+            gap: 20px;
+            flex-wrap: wrap;
+        }
+        .form-col {
+            flex: 1;
+            min-width: 200px;
+        }
+        .form-control {
+            width: 100%;
+            padding: 10px 15px;
+            border: 1px solid #d9d9d9;
+            border-radius: 5px;
+            font-size: 14px;
+            transition: border-color 0.3s;
+        }
+        .form-control:focus {
+            outline: none;
+            border-color: #0052bd;
+            box-shadow: 0 0 0 2px rgba(0, 82, 189, 0.1);
+        }
+        .btn {
+            padding: 12px 30px;
+            border: none;
+            border-radius: 5px;
+            font-size: 16px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        .btn-primary {
+            background: #0052bd;
+            color: #fff;
+        }
+        .btn-primary:hover {
+            background: #004299;
+        }
+        .btn-primary:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+        .btn-danger {
+            background: #ff4d4f;
+            color: #fff;
+        }
+        .btn-danger:hover {
+            background: #d9363e;
+        }
+        .btn-success {
+            background: #52c41a;
+            color: #fff;
+        }
+        .btn-success:hover {
+            background: #389e0d;
+        }
+        .status-box {
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+        }
+        .status-idle {
+            background: #f5f5f5;
+            border: 1px solid #d9d9d9;
+        }
+        .status-training {
+            background: #fffbe6;
+            border: 1px solid #ffe58f;
+        }
+        .status-completed {
+            background: #f6ffed;
+            border: 1px solid #b7eb8f;
+        }
+        .status-error {
+            background: #fff2f0;
+            border: 1px solid #ffccc7;
+        }
+        .status-title {
+            font-size: 16px;
+            font-weight: bold;
+            margin-bottom: 10px;
+        }
+        .status-idle .status-title { color: #666; }
+        .status-training .status-title { color: #fa8c16; }
+        .status-completed .status-title { color: #52c41a; }
+        .status-error .status-title { color: #ff4d4f; }
+        .spinner {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 2px solid #fa8c16;
+            border-radius: 50%;
+            border-top-color: transparent;
+            animation: spin 1s linear infinite;
+            margin-right: 10px;
+            vertical-align: middle;
+        }
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        .metrics-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-top: 20px;
+        }
+        .metric-card {
+            background: #f9f9f9;
+            padding: 15px;
+            border-radius: 8px;
+            text-align: center;
+        }
+        .metric-card .label {
+            font-size: 13px;
+            color: #999;
+            margin-bottom: 5px;
+        }
+        .metric-card .value {
+            font-size: 24px;
+            font-weight: bold;
+            color: #0052bd;
+        }
+        .info-box {
+            background: #e6f7ff;
+            border: 1px solid #91d5ff;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+        .info-box h4 {
+            color: #1890ff;
+            margin-bottom: 10px;
+        }
+        .info-box ul {
+            margin-left: 20px;
+            color: #666;
+            font-size: 14px;
+            line-height: 1.8;
+        }
+        .button-group {
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+        }
+        @media (max-width: 768px) {
+            .form-row {
+                flex-direction: column;
+            }
+            .metrics-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="nav-bar">
+        <a href="/">首页</a>
+        <a href="/rumor/dashboard/">数据仪表盘</a>
+        <a href="/rumor/train/">模型训练</a>
+    </div>
+
+    <div class="container">
+        <h1 class="page-title">🤖 模型训练管理</h1>
+
+        <div class="info-box">
+            <h4>📋 使用说明</h4>
+            <ul>
+                <li><strong>训练开关：</strong>点击"开始训练"按钮后，系统才会开始训练模型</li>
+                <li><strong>回退模型：</strong>未训练或训练失败时，系统使用关键词匹配模型进行预测</li>
+                <li><strong>数据比例：</strong>可以自定义训练集和测试集的数据比例</li>
+                <li><strong>模型类型：</strong>使用逻辑回归 (LogisticRegression) 模型进行训练</li>
+            </ul>
+        </div>
+
+        <div class="card">
+            <h3 class="card-title">⚙️ 训练参数配置</h3>
+            
+            <div class="form-row">
+                <div class="form-col">
+                    <div class="form-group">
+                        <label for="trainSize">训练集比例 (%)</label>
+                        <input type="number" id="trainSize" class="form-control" value="75" min="50" max="95">
+                    </div>
+                </div>
+                <div class="form-col">
+                    <div class="form-group">
+                        <label for="testSize">测试集比例 (%)</label>
+                        <input type="number" id="testSize" class="form-control" value="25" min="5" max="50">
+                    </div>
+                </div>
+            </div>
+
+            <div class="button-group">
+                <button class="btn btn-primary" id="startTrainBtn" onclick="startTraining()">
+                    🚀 开始训练
+                </button>
+                <button class="btn btn-danger" id="resetBtn" onclick="resetModel()" style="display:none;">
+                    🔄 重置模型
+                </button>
+            </div>
+        </div>
+
+        <div class="card">
+            <h3 class="card-title">📊 训练状态</h3>
+            
+            <div id="statusContainer">
+                <div class="status-box status-idle" id="statusBox">
+                    <div class="status-title" id="statusTitle">⏸️ 待训练</div>
+                    <div id="statusContent">
+                        <p>模型尚未训练，当前使用关键词匹配模型进行预测。</p>
+                        <p style="margin-top:10px;color:#999;">点击上方"开始训练"按钮来训练模型。</p>
+                    </div>
+                </div>
+            </div>
+
+            <div id="metricsContainer" style="display:none;">
+                <h4 style="margin-bottom:15px;color:#333;">📈 训练指标</h4>
+                <div class="metrics-grid" id="metricsGrid">
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <h3 class="card-title">💡 检测功能说明</h3>
+            <p style="color:#666;line-height:1.8;">
+                训练完成后，返回首页，在"检测消息真实性"输入框中输入任意新闻标题，系统将：
+            </p>
+            <ul style="margin-left:20px;margin-top:10px;color:#666;line-height:2;">
+                <li><strong>有训练模型时：</strong>使用训练好的逻辑回归模型进行预测，并显示置信度</li>
+                <li><strong>无训练模型时：</strong>使用关键词匹配方式进行预测（回退模式）</li>
+                <li><strong>结果展示：</strong>显示预测结果（谣言/事实）、使用的模型类型和置信度</li>
+            </ul>
+        </div>
+    </div>
+
+    <script>
+        var isTraining = false;
+        var isTrained = false;
+
+        function updateStatus(status, metrics) {
+            var statusBox = document.getElementById('statusBox');
+            var statusTitle = document.getElementById('statusTitle');
+            var statusContent = document.getElementById('statusContent');
+            var startBtn = document.getElementById('startTrainBtn');
+            var resetBtn = document.getElementById('resetBtn');
+            var metricsContainer = document.getElementById('metricsContainer');
+
+            statusBox.className = 'status-box';
+            
+            switch(status) {
+                case 'idle':
+                    statusBox.classList.add('status-idle');
+                    statusTitle.innerHTML = '⏸️ 待训练';
+                    statusContent.innerHTML = `
+                        <p>模型尚未训练，当前使用关键词匹配模型进行预测。</p>
+                        <p style="margin-top:10px;color:#999;">点击上方"开始训练"按钮来训练模型。</p>
+                    `;
+                    startBtn.disabled = false;
+                    startBtn.textContent = '🚀 开始训练';
+                    resetBtn.style.display = 'none';
+                    metricsContainer.style.display = 'none';
+                    break;
+
+                case 'training':
+                    statusBox.classList.add('status-training');
+                    statusTitle.innerHTML = '<span class="spinner"></span>🔄 训练中...';
+                    statusContent.innerHTML = `
+                        <p>正在训练模型，请稍候...</p>
+                        <p style="margin-top:10px;color:#fa8c16;">训练过程包括：数据加载、文本预处理、TF-IDF向量化、模型训练</p>
+                    `;
+                    startBtn.disabled = true;
+                    startBtn.textContent = '⏳ 训练中...';
+                    resetBtn.style.display = 'none';
+                    metricsContainer.style.display = 'none';
+                    break;
+
+                case 'completed':
+                    statusBox.classList.add('status-completed');
+                    statusTitle.innerHTML = '✅ 训练完成';
+                    statusContent.innerHTML = `
+                        <p>模型训练成功！当前使用逻辑回归模型进行预测。</p>
+                        <p style="margin-top:10px;color:#52c41a;">所有检测将使用训练好的模型，预测结果更准确。</p>
+                    `;
+                    startBtn.disabled = false;
+                    startBtn.textContent = '🔄 重新训练';
+                    resetBtn.style.display = 'inline-block';
+                    metricsContainer.style.display = 'block';
+                    
+                    if (metrics) {
+                        renderMetrics(metrics);
+                    }
+                    break;
+
+                case 'error':
+                    statusBox.classList.add('status-error');
+                    statusTitle.innerHTML = '❌ 训练失败';
+                    statusContent.innerHTML = `
+                        <p>模型训练过程中出现错误。</p>
+                        <p style="margin-top:10px;color:#ff4d4f;">当前使用关键词匹配模型进行预测。</p>
+                    `;
+                    startBtn.disabled = false;
+                    startBtn.textContent = '🔄 重新训练';
+                    resetBtn.style.display = 'inline-block';
+                    metricsContainer.style.display = 'none';
+                    break;
+            }
+        }
+
+        function renderMetrics(metrics) {
+            var grid = document.getElementById('metricsGrid');
+            grid.innerHTML = '';
+
+            var metricItems = [
+                { label: '准确率', value: (metrics.accuracy * 100).toFixed(2) + '%', icon: '🎯' },
+                { label: '训练样本数', value: metrics.train_samples, icon: '📚' },
+                { label: '测试样本数', value: metrics.test_samples, icon: '🧪' },
+                { label: '模型类型', value: metrics.model_type, icon: '🤖' },
+                { label: '特征数量', value: metrics.feature_count, icon: '🔤' },
+                { label: '训练集比例', value: (metrics.train_size_ratio * 100) + '%', icon: '📊' }
+            ];
+
+            metricItems.forEach(function(item) {
+                var card = document.createElement('div');
+                card.className = 'metric-card';
+                card.innerHTML = `
+                    <div style="font-size:24px;margin-bottom:5px;">${item.icon}</div>
+                    <div class="label">${item.label}</div>
+                    <div class="value">${item.value}</div>
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        function startTraining() {
+            var trainSize = parseFloat(document.getElementById('trainSize').value) / 100;
+            var testSize = parseFloat(document.getElementById('testSize').value) / 100;
+
+            if (trainSize + testSize > 1) {
+                alert('训练集和测试集比例之和不能超过100%');
+                return;
+            }
+
+            updateStatus('training');
+
+            $.ajax({
+                url: '/rumor/train/',
+                method: 'POST',
+                data: {
+                    action: 'start',
+                    train_size: trainSize,
+                    test_size: testSize
+                },
+                success: function(response) {
+                    if (response.status === 'completed') {
+                        isTrained = true;
+                        updateStatus('completed', response.metrics);
+                    } else if (response.status === 'error') {
+                        updateStatus('error');
+                        alert('训练失败: ' + response.message);
+                    }
+                },
+                error: function() {
+                    updateStatus('error');
+                    alert('训练请求失败，请检查网络连接');
+                }
+            });
+        }
+
+        function resetModel() {
+            if (confirm('确定要重置模型吗？重置后将使用关键词匹配模型进行预测。')) {
+                $.ajax({
+                    url: '/rumor/train/',
+                    method: 'POST',
+                    data: { action: 'reset' },
+                    success: function(response) {
+                        if (response.status === 'idle') {
+                            isTrained = false;
+                            updateStatus('idle');
+                        }
+                    },
+                    error: function() {
+                        alert('重置失败');
+                    }
+                });
+            }
+        }
+
+        $(document).ready(function() {
+            $.ajax({
+                url: '/rumor/train/',
+                method: 'POST',
+                data: { action: 'status' },
+                success: function(response) {
+                    if (response.is_trained && response.status === 'completed') {
+                        isTrained = true;
+                        updateStatus('completed', response.metrics);
+                    } else {
+                        updateStatus('idle');
+                    }
+                }
+            });
+        });
+    </script>
+</body>
+</html>
