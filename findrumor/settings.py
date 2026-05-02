@@ -122,9 +122,7 @@ USE_TZ = False
 STATIC_URL = '/static/'
 
 STATICFILES_DIRS = [
-    os.path.join(BASE_DIR, 'rumors/templates/css'),
-    os.path.join(BASE_DIR, 'rumors/templates/js'),
-    os.path.join(BASE_DIR, 'rumors/templates/images'),
+    os.path.join(BASE_DIR, 'rumors/templates'),
 ]
 
 SESSION_ENGINE = 'django.contrib.sessions.backends.db'

@@ -6,10 +6,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=0, minimum-scale=1.0, maximum-scale=1.0" />
     <meta http-equiv="X-UA-Compatible" content="egde" />
     <meta name="renderer" content="webkit" />
-    <link rel="stylesheet" href="css/common.css"  />
-    <link rel="stylesheet" href="css/main.css"  />
-    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+    <link rel="stylesheet" href="/static/css/common.css" />
+    <link rel="stylesheet" href="/static/css/main.css" />
     <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
     <style>
         .nav-bar {
             background: #0052bd;
@@ -45,6 +45,7 @@
             z-index: 100;
             display: none;
             border-radius: 0 0 10px 10px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
         }
         .suggestion-item {
             padding: 10px 15px;
@@ -126,6 +127,7 @@
         .history-tag:hover {
             border-color: #0052bd;
             color: #0052bd;
+            background: #e6f7ff;
         }
         .clear-history {
             float: right;
@@ -256,6 +258,11 @@
         .banner {
             margin-top: 40px;
         }
+        .loading {
+            text-align: center;
+            padding: 20px;
+            color: #999;
+        }
     </style>
 </head>
 
@@ -267,7 +274,7 @@
     </div>
 
     <div class="banner">
-        <img src="./images/bannerPc.jpg" width="100%" class="domMobile">
+        <img src="/static/images/bannerPc.jpg" width="100%" class="domMobile">
         <div class="search">
             <div class="search-form">
                 <label class="search-label">🔍 搜索谣言/事实</label>
@@ -376,107 +383,123 @@
     </div>
 
     <script>
-        var searchTimeout = null;
-        
-        $('#searchInput').on('input', function() {
-            var query = $(this).val().trim();
-            $('#correctionBox').hide();
-            
-            clearTimeout(searchTimeout);
-            
-            if (query.length < 1) {
-                $('#suggestionsBox').hide();
-                return;
-            }
-            
-            searchTimeout = setTimeout(function() {
-                $.get('/rumor/api/search-suggestions/', { q: query }, function(data) {
-                    var suggestions = data.suggestions;
-                    var corrections = data.corrections;
-                    
-                    if (suggestions.length > 0) {
-                        var html = '';
-                        suggestions.forEach(function(item) {
-                            var tagClass = (item.state === '事实' || item.state === '辟谣') ? 'tag-fact' : 'tag-rumor';
-                            var stateText = item.state === '事实' ? '事实' : '谣言';
-                            html += '<div class="suggestion-item" data-title="' + item.title.replace(/"/g, '&quot;') + '">';
-                            html += '<div class="title">' + item.title + '</div>';
-                            html += '<div class="meta">';
-                            html += '<span class="tag ' + tagClass + '">' + stateText + '</span>';
-                            if (item.content_type) {
-                                html += '<span class="tag tag-type">' + item.content_type + '</span>';
-                            }
-                            html += '</div></div>';
-                        });
-                        $('#suggestionsBox').html(html).show();
-                        
-                        $('.suggestion-item').on('click', function() {
-                            var title = $(this).data('title');
-                            $('#searchInput').val(title);
-                            $('#suggestionsBox').hide();
-                            $('#searchForm').submit();
-                        });
-                    } else {
-                        $('#suggestionsBox').hide();
-                    }
-                    
-                    if (corrections.length > 0 && suggestions.length === 0) {
-                        var firstCorrection = corrections[0];
-                        $('#correctionText').text(firstCorrection.suggested);
-                        $('#useCorrection').data('search', firstCorrection.suggested);
-                        $('#correctionBox').show();
-                    }
-                });
-            }, 300);
-        });
-        
-        $(document).on('click', function(e) {
-            if (!$(e.target).closest('.search-wrapper').length) {
-                $('#suggestionsBox').hide();
-            }
-        });
-        
-        $('#useCorrection').on('click', function() {
-            var searchTerm = $(this).data('search');
-            $('#searchInput').val(searchTerm);
-            $('#correctionBox').hide();
-            $('#searchForm').submit();
-        });
-        
-        $('#clearHistory').on('click', function() {
-            if (confirm('确定要清空搜索历史吗？')) {
-                $.post('/rumor/api/search-history/', { action: 'clear' }, function() {
-                    $('.history-box').hide();
-                });
-            }
-        });
-        
-        $('.history-tag').on('click', function() {
-            var searchTerm = $(this).data('search');
-            $('#searchInput').val(searchTerm);
-            $('#searchForm').submit();
-        });
-        
-        function filterByType() {
-            var type = $('#typeFilter').val();
-            var currentUrl = window.location.href;
-            var url = new URL(currentUrl, window.location.origin);
-            
-            if (type) {
-                url.searchParams.set('content_type', type);
-            } else {
-                url.searchParams.delete('content_type');
-            }
-            
-            window.location.href = url.toString();
-        }
-        
         $(document).ready(function() {
+            console.log('Page loaded, initializing...');
+            
+            var searchTimeout = null;
+            
+            function filterByType() {
+                var type = $('#typeFilter').val();
+                var currentUrl = window.location.href;
+                var url = new URL(currentUrl, window.location.origin);
+                
+                if (type) {
+                    url.searchParams.set('content_type', type);
+                } else {
+                    url.searchParams.delete('content_type');
+                }
+                
+                window.location.href = url.toString();
+            }
+            
             var urlParams = new URLSearchParams(window.location.search);
             var typeFilter = urlParams.get('content_type');
             if (typeFilter) {
                 $('#typeFilter').val(typeFilter);
             }
+            
+            $('#searchInput').on('input', function() {
+                var query = $(this).val().trim();
+                $('#correctionBox').hide();
+                
+                clearTimeout(searchTimeout);
+                
+                if (query.length < 1) {
+                    $('#suggestionsBox').hide();
+                    return;
+                }
+                
+                searchTimeout = setTimeout(function() {
+                    console.log('Fetching suggestions for:', query);
+                    $.ajax({
+                        url: '/rumor/api/search-suggestions/',
+                        method: 'GET',
+                        data: { q: query },
+                        success: function(data) {
+                            console.log('Suggestions received:', data);
+                            var suggestions = data.suggestions;
+                            var corrections = data.corrections;
+                            
+                            if (suggestions && suggestions.length > 0) {
+                                var html = '';
+                                suggestions.forEach(function(item) {
+                                    var tagClass = (item.state === '事实' || item.state === '辟谣') ? 'tag-fact' : 'tag-rumor';
+                                    var stateText = item.state === '事实' ? '事实' : '谣言';
+                                    html += '<div class="suggestion-item" data-title="' + item.title.replace(/"/g, '&quot;') + '">';
+                                    html += '<div class="title">' + item.title + '</div>';
+                                    html += '<div class="meta">';
+                                    html += '<span class="tag ' + tagClass + '">' + stateText + '</span>';
+                                    if (item.content_type) {
+                                        html += '<span class="tag tag-type">' + item.content_type + '</span>';
+                                    }
+                                    html += '</div></div>';
+                                });
+                                $('#suggestionsBox').html(html).show();
+                            } else {
+                                $('#suggestionsBox').hide();
+                            }
+                            
+                            if (corrections && corrections.length > 0 && (!suggestions || suggestions.length === 0)) {
+                                var firstCorrection = corrections[0];
+                                $('#correctionText').text(firstCorrection.suggested);
+                                $('#useCorrection').data('search', firstCorrection.suggested);
+                                $('#correctionBox').show();
+                            }
+                        },
+                        error: function(xhr, status, error) {
+                            console.error('AJAX error:', status, error);
+                        }
+                    });
+                }, 300);
+            });
+            
+            $(document).on('click', '.suggestion-item', function() {
+                var title = $(this).data('title');
+                console.log('Suggestion clicked:', title);
+                $('#searchInput').val(title);
+                $('#suggestionsBox').hide();
+                $('#searchForm').submit();
+            });
+            
+            $(document).on('click', function(e) {
+                if (!$(e.target).closest('.search-wrapper').length) {
+                    $('#suggestionsBox').hide();
+                }
+            });
+            
+            $(document).on('click', '#useCorrection', function() {
+                var searchTerm = $(this).data('search');
+                $('#searchInput').val(searchTerm);
+                $('#correctionBox').hide();
+                $('#searchForm').submit();
+            });
+            
+            $(document).on('click', '#clearHistory', function() {
+                if (confirm('确定要清空搜索历史吗？')) {
+                    $.post('/rumor/api/search-history/', { action: 'clear' }, function() {
+                        $('.history-box').hide();
+                    });
+                }
+            });
+            
+            $(document).on('click', '.history-tag', function() {
+                var searchTerm = $(this).data('search');
+                console.log('History tag clicked:', searchTerm);
+                $('#searchInput').val(searchTerm);
+                $('#searchForm').submit();
+            });
+            
+            window.filterByType = filterByType;
         });
     </script>
 </body>

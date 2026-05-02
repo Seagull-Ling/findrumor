@@ -17,6 +17,8 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import accuracy_score, confusion_matrix, classification_report
 from sklearn.preprocessing import LabelEncoder
 
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
 global_model = None
 global_tokenizer = None
 global_vectorizer = None
@@ -93,7 +95,7 @@ def load_all_data():
     all_data = []
     
     try:
-        df1 = pd.read_csv("data1.csv")
+        df1 = pd.read_csv(os.path.join(BASE_DIR, "data1.csv"))
         for _, row in df1.iterrows():
             content = str(row.get('content', '')) if pd.notna(row.get('content')) else ""
             time_str = str(row.get('time', '')) if pd.notna(row.get('time')) else ""
@@ -110,7 +112,7 @@ def load_all_data():
         print(f"Error loading data1.csv: {e}")
     
     try:
-        df2 = pd.read_csv("data2.csv")
+        df2 = pd.read_csv(os.path.join(BASE_DIR, "data2.csv"))
         for _, row in df2.iterrows():
             item = {
                 'title': str(row['title']) if pd.notna(row['title']) else "",
@@ -125,7 +127,7 @@ def load_all_data():
         print(f"Error loading data2.csv: {e}")
     
     try:
-        df3 = pd.read_csv("data3.csv")
+        df3 = pd.read_csv(os.path.join(BASE_DIR, "data3.csv"))
         for _, row in df3.iterrows():
             item = {
                 'title': str(row['title']) if pd.notna(row['title']) else "",
