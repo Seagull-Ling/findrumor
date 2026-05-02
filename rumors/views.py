@@ -1,5 +1,6 @@
 from django.http import HttpResponse, JsonResponse, FileResponse
 from django.shortcuts import render, redirect
+from django.conf import settings
 from datetime import datetime
 import os
 import re
@@ -16,8 +17,6 @@ from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import accuracy_score, confusion_matrix, classification_report
 from sklearn.preprocessing import LabelEncoder
-
-BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 global_model = None
 global_tokenizer = None
@@ -93,9 +92,10 @@ def classify_content_type(title, content=""):
 
 def load_all_data():
     all_data = []
+    data_dir = settings.BASE_DIR
     
     try:
-        df1 = pd.read_csv(os.path.join(BASE_DIR, "data1.csv"))
+        df1 = pd.read_csv(os.path.join(data_dir, "data1.csv"))
         for _, row in df1.iterrows():
             content = str(row.get('content', '')) if pd.notna(row.get('content')) else ""
             time_str = str(row.get('time', '')) if pd.notna(row.get('time')) else ""
@@ -112,7 +112,7 @@ def load_all_data():
         print(f"Error loading data1.csv: {e}")
     
     try:
-        df2 = pd.read_csv(os.path.join(BASE_DIR, "data2.csv"))
+        df2 = pd.read_csv(os.path.join(data_dir, "data2.csv"))
         for _, row in df2.iterrows():
             item = {
                 'title': str(row['title']) if pd.notna(row['title']) else "",
@@ -127,7 +127,7 @@ def load_all_data():
         print(f"Error loading data2.csv: {e}")
     
     try:
-        df3 = pd.read_csv(os.path.join(BASE_DIR, "data3.csv"))
+        df3 = pd.read_csv(os.path.join(data_dir, "data3.csv"))
         for _, row in df3.iterrows():
             item = {
                 'title': str(row['title']) if pd.notna(row['title']) else "",
@@ -359,29 +359,37 @@ def dashboard_data(request):
     
     for word, indices in keywords.items():
         if len(indices) >= 2:
-            if word not in [n['id'] for n in network_nodes]:
+            node_exists = False
+            for n in network_nodes:
+                if n.get('id') == word:
+                    node_exists = True
+                    break
+            if not node_exists:
                 network_nodes.append({
-                    "id": word,
-                    "name": word,
+                    "id": str(word),
+                    "name": str(word),
                     "group": "keyword",
                     "value": len(indices)
                 })
-            
-            for i in range(len(indices)):
-                for j in range(i + 1, len(indices)):
-                    link_exists = any(
-                        l['source'] == word and l['target'] == f"item_{min(indices[i], indices[j])}"
-                        or l['target'] == word and l['source'] == f"item_{min(indices[i], indices[j])}"
-                        for l in network_links
-                    )
     
     for item in all_data[:30]:
+        title_short = str(item['title'][:20])
         network_nodes.append({
-            "id": item['title'][:20],
-            "name": item['title'][:20],
+            "id": title_short,
+            "name": title_short,
             "group": item['content_type'],
             "value": 1
         })
+    
+    for node in network_nodes:
+        if 'id' not in node:
+            node['id'] = node.get('name', 'unknown')
+        if 'name' not in node:
+            node['name'] = node.get('id', 'unknown')
+        if 'value' not in node:
+            node['value'] = 1
+        if 'group' not in node:
+            node['group'] = 'keyword'
     
     state_count = defaultdict(int)
     for item in all_data:
