@@ -1,133 +1,506 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="zh-CN">
 <head>
     <meta charset="utf-8">
     <title>新冠肺炎疫情防控辟谣专区</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=0, minimum-scale=1.0, maximum-scale=1.0" />
     <meta http-equiv="X-UA-Compatible" content="egde" />
     <meta name="renderer" content="webkit" />
-    <link rel="stylesheet" href="css/common.css"  />
-    <link rel="stylesheet" href="css/main.css"  />
+    <link rel="stylesheet" href="/static/css/common.css" />
+    <link rel="stylesheet" href="/static/css/main.css" />
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+    <style>
+        .nav-bar {
+            background: #0052bd;
+            padding: 10px 20px;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            z-index: 1000;
+        }
+        .nav-bar a {
+            color: #fff;
+            margin-right: 20px;
+            font-size: 16px;
+        }
+        .nav-bar a:hover {
+            text-decoration: underline;
+        }
+        .search-wrapper {
+            position: relative;
+            margin-bottom: 10px;
+        }
+        .suggestions-box {
+            position: absolute;
+            top: 100%;
+            left: 0;
+            right: 0;
+            background: #fff;
+            border: 1px solid #ddd;
+            border-top: none;
+            max-height: 300px;
+            overflow-y: auto;
+            z-index: 100;
+            display: none;
+            border-radius: 0 0 10px 10px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+        }
+        .suggestion-item {
+            padding: 10px 15px;
+            cursor: pointer;
+            border-bottom: 1px solid #f0f0f0;
+        }
+        .suggestion-item:hover {
+            background: #f5f5f5;
+        }
+        .suggestion-item .title {
+            font-size: 14px;
+            color: #333;
+        }
+        .suggestion-item .meta {
+            font-size: 12px;
+            color: #999;
+            margin-top: 5px;
+        }
+        .suggestion-item .tag {
+            display: inline-block;
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-size: 12px;
+            margin-right: 5px;
+        }
+        .tag-rumor {
+            background: #ff4d4f;
+            color: #fff;
+        }
+        .tag-fact {
+            background: #52c41a;
+            color: #fff;
+        }
+        .tag-type {
+            background: #e6f7ff;
+            color: #1890ff;
+        }
+        .correction-box {
+            background: #fffbe6;
+            border: 1px solid #ffe58f;
+            padding: 10px 15px;
+            margin-bottom: 10px;
+            border-radius: 5px;
+            display: none;
+        }
+        .correction-box span {
+            color: #fa8c16;
+        }
+        .correction-box a {
+            color: #1890ff;
+            cursor: pointer;
+            margin-left: 10px;
+        }
+        .history-box {
+            margin-top: 15px;
+            padding: 15px;
+            background: #fafafa;
+            border-radius: 10px;
+        }
+        .history-box h4 {
+            margin: 0 0 10px 0;
+            font-size: 14px;
+            color: #666;
+        }
+        .history-tags {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+        .history-tag {
+            background: #fff;
+            border: 1px solid #d9d9d9;
+            padding: 5px 12px;
+            border-radius: 15px;
+            font-size: 13px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        .history-tag:hover {
+            border-color: #0052bd;
+            color: #0052bd;
+            background: #e6f7ff;
+        }
+        .clear-history {
+            float: right;
+            font-size: 12px;
+            color: #999;
+            cursor: pointer;
+        }
+        .clear-history:hover {
+            color: #ff4d4f;
+        }
+        .filter-box {
+            margin: 20px 0;
+            padding: 15px;
+            background: #f5f5f5;
+            border-radius: 10px;
+        }
+        .filter-box label {
+            font-size: 14px;
+            color: #666;
+            margin-right: 10px;
+        }
+        .filter-box select {
+            padding: 8px 15px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            font-size: 14px;
+            min-width: 150px;
+        }
+        .result-box {
+            margin: 20px 0;
+            padding: 20px;
+            background: #fff;
+            border-radius: 10px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        .result-box.rumor {
+            border-left: 4px solid #ff4d4f;
+            background: linear-gradient(90deg, #fff1f0 0%, #fff 100%);
+        }
+        .result-box.fact {
+            border-left: 4px solid #52c41a;
+            background: linear-gradient(90deg, #f6ffed 0%, #fff 100%);
+        }
+        .result-title {
+            font-size: 24px;
+            font-weight: bold;
+            margin-bottom: 10px;
+        }
+        .result-title.rumor {
+            color: #ff4d4f;
+        }
+        .result-title.fact {
+            color: #52c41a;
+        }
+        .result-info {
+            font-size: 14px;
+            color: #666;
+        }
+        .result-info span {
+            margin-right: 20px;
+        }
+        .list-item {
+            position: relative;
+            background: #fff;
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 15px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+            transition: all 0.3s;
+        }
+        .list-item:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+        }
+        .list-item .item-title {
+            font-size: 18px;
+            color: #333;
+            margin-bottom: 10px;
+        }
+        .list-item .item-title a {
+            color: #333;
+        }
+        .list-item .item-title a:hover {
+            color: #0052bd;
+        }
+        .list-item .item-meta {
+            display: flex;
+            gap: 15px;
+            font-size: 13px;
+            color: #999;
+        }
+        .list-item .item-badge {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            padding: 5px 15px;
+            border-radius: 15px;
+            font-size: 13px;
+            font-weight: bold;
+        }
+        .badge-rumor {
+            background: #fff1f0;
+            color: #ff4d4f;
+        }
+        .badge-fact {
+            background: #f6ffed;
+            color: #52c41a;
+        }
+        .badge-type {
+            background: #e6f7ff;
+            color: #1890ff;
+            position: absolute;
+            top: 10px;
+            right: 80px;
+            padding: 5px 15px;
+            border-radius: 15px;
+            font-size: 13px;
+        }
+        .search-form {
+            margin-bottom: 15px;
+        }
+        .search-label {
+            font-size: 14px;
+            color: #fff;
+            margin-bottom: 5px;
+            display: block;
+        }
+        .banner {
+            margin-top: 40px;
+        }
+        .loading {
+            text-align: center;
+            padding: 20px;
+            color: #999;
+        }
+    </style>
 </head>
-<!-- <body> -->
 
 <body class="sub-txt">
-    <div class="banner"> <img src="./images/bannerPc.jpg" width="100%" class="domMobile">
+    <div class="nav-bar">
+        <a href="/">首页</a>
+        <a href="/rumor/dashboard/">数据仪表盘</a>
+        <a href="/rumor/train/">模型训练</a>
+    </div>
+
+    <div class="banner">
+        <img src="/static/images/bannerPc.jpg" width="100%" class="domMobile">
         <div class="search">
-            <form action="/rumor/rumortitle/" method="get" accept-charset="utf-8">
-                <input type="text" class="inputTxt" placeholder="请输入想要查找的内容" name="rumortitle">
-                <button class="inputSub" type = "submit ">查找</button>
-            </form>
-            <form action="/rumor/news/" method="get">
-                <input type="text" class="inputTxt" placeholder="请输入想要检测的内容" name="news" />
-                <button class="inputSub" type = "submit ">检测</button>
-    </form>
+            <div class="search-form">
+                <label class="search-label">🔍 搜索谣言/事实</label>
+                <div class="search-wrapper">
+                    <form id="searchForm" action="/rumor/rumortitle/" method="get" accept-charset="utf-8">
+                        <input type="text" class="inputTxt" id="searchInput" placeholder="请输入想要查找的内容" name="rumortitle" autocomplete="off">
+                        <button class="inputSub" type="submit">查找</button>
+                    </form>
+                    <div class="suggestions-box" id="suggestionsBox"></div>
+                </div>
+                <div class="correction-box" id="correctionBox">
+                    <span>💡 您是不是想搜索：</span>
+                    <span id="correctionText"></span>
+                    <a id="useCorrection">使用此词搜索</a>
+                </div>
+            </div>
+
+            <div class="search-form">
+                <label class="search-label">🤖 检测消息真实性</label>
+                <div class="search-wrapper">
+                    <form action="/rumor/news/" method="get">
+                        <input type="text" class="inputTxt" placeholder="请输入想要检测的内容" name="news" />
+                        <button class="inputSub" type="submit">检测</button>
+                    </form>
+                </div>
+            </div>
         </div>
     </div>
 
-<!--    <h3>搜索谣言内容：</h3>
-    <form action="/rumor/rumortitle/" method="get">
-        谣言内容搜索 <input type="text" name="rumortitle" />
-        <button type = "submit ">提交</button>
-    </form>
-    -->
+    {% if result.title %}
+    <div class="main">
+        <div class="result-box {% if result.title == '谣言' %}rumor{% else %}fact{% endif %}">
+            <div class="result-title {% if result.title == '谣言' %}rumor{% else %}fact{% endif %}">
+                {% if result.title == '谣言' %}
+                    ⚠️ 检测结果：谣言
+                {% else %}
+                    ✅ 检测结果：事实
+                {% endif %}
+            </div>
+            {% if model_info %}
+            <div class="result-info">
+                <span>使用模型：{{ model_info.used_model }}</span>
+                <span>置信度：{{ model_info.confidence }}%</span>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+    {% endif %}
 
- <!--   <form action="/rumor/news/" method="get">
-    <h3>判断消息内容真实性：</h3>
-        内容搜索: <input type="text" name="news" />
-        <button type = "submit ">检测</button>
-    </form>
-    -->
+    <div class="main">
+        {% if search_history %}
+        <div class="history-box">
+            <h4>
+                📋 搜索历史
+                <span class="clear-history" id="clearHistory">清空历史</span>
+            </h4>
+            <div class="history-tags" id="historyTags">
+                {% for item in search_history %}
+                <span class="history-tag" data-search="{{ item }}">{{ item }}</span>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
 
+        {% if content_types %}
+        <div class="filter-box">
+            <label>📂 内容类型筛选：</label>
+            <select id="typeFilter" onchange="filterByType()">
+                <option value="">全部类型</option>
+                {% for typ in content_types %}
+                <option value="{{ typ }}">{{ typ }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        {% endif %}
 
-
-    <p>{{ result.title }}</p>
-
-
-     <div class="main">
+        {% if data %}
         <div class="partList">
             <div class="listArea">
+                <h3 style="margin-bottom: 15px; color: #333;">📋 搜索结果 ({{ data|length }} 条)</h3>
                 <ul class="list">
                      {% for line in data %}
-                         <li class="tag1"><a href="/rumor/a/?param={{ line.title }}" target="_blank">{{ line.title }}</a></li>
-                         {{ line.state }}<br>
+                     <li class="list-item">
+                         <div class="item-title">
+                             <a href="/rumor/a/?param={{ line.title|urlencode }}" target="_blank">{{ line.title }}</a>
+                         </div>
+                         <div class="item-meta">
+                             {% if line.time %}<span>📅 {{ line.time }}</span>{% endif %}
+                             {% if line.content_type %}<span>🏷️ {{ line.content_type }}</span>{% endif %}
+                         </div>
+                         <div class="item-badge {% if line.state == '事实' or line.state == '辟谣' %}badge-fact{% else %}badge-rumor{% endif %}">
+                             {% if line.state == '事实' %}事实
+                             {% elif line.state == '辟谣' %}辟谣
+                             {% elif line.state == '误区' %}误区
+                             {% else %}谣言{% endif %}
+                         </div>
+                         {% if line.content_type %}
+                         <div class="badge-type">{{ line.content_type }}</div>
+                         {% endif %}
+                     </li>
                     {% endfor %}
                 </ul>
             </div>
         </div>
-     </div>
+        {% endif %}
+    </div>
 
-
-
-   <!--         {% for line in data %}
-                <a href="/rumor/a/?param={{ line.title }}" target="_blank">{{ line.title }}</a>
-                <a href="a/", onclick="ajax()", id="test">{{ line.title }}</a>
-                {{ line.state }}<br>
-            {% endfor %}
-    -->
-</body>
-
-
-
-<!--
-
-<script>
-
-function ajax(){
-	var value = document.getElementById("test").innerText;//根据id获取a标签的文本值，"test"为a标签的id名称，根据需要修改
-    var ajaxData = {
-        type:"GET",//传输方式，GET或POST
-        url: "/rumor/a/",//后端路径，需要修改成自己的路径
-        // url: "/rumor/rumortitle/a/",//后端路径，需要修改成自己的路径
-        async:"true",//是否开启异步
-        data:value,//传输的数据，即a标签的文本值
-        dataType:"text",//传输的数据类型
-        contentType:"application/x-www-form-urlencoded",//传输数据编码
-        success: function(a){
-        	// alert(a)
-            alert("success")
-        },
-        error:function(){
-        	alert("fail")
-        }
-    }
-    var xhr = createxmlHttpRequest();
-    xhr.responseType=ajaxData.dataType;
-    var realUrl = ajaxData.url + "?" + "param=" + ajaxData.data;
-    xhr.open(ajaxData.type,realUrl,ajaxData.async);
-    xhr.setRequestHeader("Content-Type",ajaxData.contentType);
-    xhr.send(convertData(ajaxData.data));
-    xhr.onreadystatechange = function() {
-        if (xhr.readyState == 4) {
-            if(xhr.status == 200){
-                // ajaxData.success(xhr.response)
-            }else{
-                ajaxData.error()
+    <script>
+        $(document).ready(function() {
+            console.log('Page loaded, initializing...');
+            
+            var searchTimeout = null;
+            
+            function filterByType() {
+                var type = $('#typeFilter').val();
+                var currentUrl = window.location.href;
+                var url = new URL(currentUrl, window.location.origin);
+                
+                if (type) {
+                    url.searchParams.set('content_type', type);
+                } else {
+                    url.searchParams.delete('content_type');
+                }
+                
+                window.location.href = url.toString();
             }
-        }
-    }
-}
-
-function createxmlHttpRequest() {
-    if (window.ActiveXObject) {
-        return new ActiveXObject("Microsoft.XMLHTTP");
-    } else if (window.XMLHttpRequest) {
-        return new XMLHttpRequest();
-    }
-}
-
-function convertData(data){
-    if( typeof data === 'object' ){
-        var convertResult = "" ;
-        for(var c in data){
-            convertResult+= c + "=" + data[c] + "&";
-        }
-        convertResult=convertResult.substring(0,convertResult.length-1)
-        return convertResult;
-    }else{
-        return data;
-    }
-}
-</script>
--->
+            
+            var urlParams = new URLSearchParams(window.location.search);
+            var typeFilter = urlParams.get('content_type');
+            if (typeFilter) {
+                $('#typeFilter').val(typeFilter);
+            }
+            
+            $('#searchInput').on('input', function() {
+                var query = $(this).val().trim();
+                $('#correctionBox').hide();
+                
+                clearTimeout(searchTimeout);
+                
+                if (query.length < 1) {
+                    $('#suggestionsBox').hide();
+                    return;
+                }
+                
+                searchTimeout = setTimeout(function() {
+                    console.log('Fetching suggestions for:', query);
+                    $.ajax({
+                        url: '/rumor/api/search-suggestions/',
+                        method: 'GET',
+                        data: { q: query },
+                        success: function(data) {
+                            console.log('Suggestions received:', data);
+                            var suggestions = data.suggestions;
+                            var corrections = data.corrections;
+                            
+                            if (suggestions && suggestions.length > 0) {
+                                var html = '';
+                                suggestions.forEach(function(item) {
+                                    var tagClass = (item.state === '事实' || item.state === '辟谣') ? 'tag-fact' : 'tag-rumor';
+                                    var stateText = item.state === '事实' ? '事实' : '谣言';
+                                    html += '<div class="suggestion-item" data-title="' + item.title.replace(/"/g, '&quot;') + '">';
+                                    html += '<div class="title">' + item.title + '</div>';
+                                    html += '<div class="meta">';
+                                    html += '<span class="tag ' + tagClass + '">' + stateText + '</span>';
+                                    if (item.content_type) {
+                                        html += '<span class="tag tag-type">' + item.content_type + '</span>';
+                                    }
+                                    html += '</div></div>';
+                                });
+                                $('#suggestionsBox').html(html).show();
+                            } else {
+                                $('#suggestionsBox').hide();
+                            }
+                            
+                            if (corrections && corrections.length > 0 && (!suggestions || suggestions.length === 0)) {
+                                var firstCorrection = corrections[0];
+                                $('#correctionText').text(firstCorrection.suggested);
+                                $('#useCorrection').data('search', firstCorrection.suggested);
+                                $('#correctionBox').show();
+                            }
+                        },
+                        error: function(xhr, status, error) {
+                            console.error('AJAX error:', status, error);
+                        }
+                    });
+                }, 300);
+            });
+            
+            $(document).on('click', '.suggestion-item', function() {
+                var title = $(this).data('title');
+                console.log('Suggestion clicked:', title);
+                $('#searchInput').val(title);
+                $('#suggestionsBox').hide();
+                $('#searchForm').submit();
+            });
+            
+            $(document).on('click', function(e) {
+                if (!$(e.target).closest('.search-wrapper').length) {
+                    $('#suggestionsBox').hide();
+                }
+            });
+            
+            $(document).on('click', '#useCorrection', function() {
+                var searchTerm = $(this).data('search');
+                $('#searchInput').val(searchTerm);
+                $('#correctionBox').hide();
+                $('#searchForm').submit();
+            });
+            
+            $(document).on('click', '#clearHistory', function() {
+                if (confirm('确定要清空搜索历史吗？')) {
+                    $.post('/rumor/api/search-history/', { action: 'clear' }, function() {
+                        $('.history-box').hide();
+                    });
+                }
+            });
+            
+            $(document).on('click', '.history-tag', function() {
+                var searchTerm = $(this).data('search');
+                console.log('History tag clicked:', searchTerm);
+                $('#searchInput').val(searchTerm);
+                $('#searchForm').submit();
+            });
+            
+            window.filterByType = filterByType;
+        });
+    </script>
+</body>
 </html>
